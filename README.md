@@ -8,7 +8,7 @@
 [Latest _Releases Download](https://github.com/spm81/Quansheng_UV-K5/tree/main/Firmware)
 
 ## src/messenger ![auto release build](https://github.com/piotr022/UV_K5_playground/actions/workflows/c-cpp.yml/badge.svg)
-![messenger](./docs/messenger.gif)  
+![messenger](./docs/messenger.webp)  
 AFSK messenger with T9 typing support  
 
 * download mod [uv_k5_01_26_cold_messenger_encoded.bin](https://github.com/piotr022/UV_K5_playground/releases/latest)
@@ -23,7 +23,7 @@ AFSK messenger with T9 typing support
 
 Spectrum scanner by [@fagci](https://github.com/fagci)
 
-![spectrum_fagci](./docs/spectrum_fagci.gif)
+![spectrum_fagci](./docs/spectrum_fagci.webp)
 
 [more videos](https://youtube.com/playlist?list=PL67vBSofOrHMyXOEhonOzQz5gJzsZFiDq)
 
@@ -58,7 +58,7 @@ How to operate:
 * press **EXIT** to disable spectrum view
 
 ## src/spectrum ![auto release build](https://github.com/piotr022/UV_K5_playground/actions/workflows/c-cpp.yml/badge.svg)
-![spectrum](./docs/spectrum.gif)  
+![spectrum](./docs/spectrum.webp)  
 **update**  
 Spectrum scanner. It prints a spectrum graph. Zoom in well as resolution can be controled via keyboard.
 
