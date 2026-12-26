@@ -1,0 +1,43 @@
+name: Optimize oversized images
+"on": workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  optimize:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gifsicle pngquant imagemagick ffmpeg
+      - name: Compress the 8 images referenced in README
+        shell: bash
+        run: |
+          set -u
+          gifs="docs/messenger.gif docs/spectrum_fagci.gif docs/spectrum.gif docs/pong_game.gif"
+          pngs="docs/rssi_sbar.png docs/rssi_printer.png docs/memory-map-original-fw.png docs/memory-map.png"
+          echo "== Before =="; ls -l $gifs $pngs
+          for f in $gifs $pngs; do identify -format "$f %wx%h frames=%n\n" "$f" | head -1; done
+          for f in $gifs; do
+            w=$(identify -format "%w" "$f[0]")
+            vf="fps=10,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer"
+            if [ "$w" -gt 640 ]; then vf="fps=10,scale=640:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128[p];[s1][p]paletteuse=dither=bayer"; fi
+            ffmpeg -y -v error -i "$f" -vf "$vf" "$f.ff.gif" && gifsicle -O3 --lossy=80 --colors 128 "$f.ff.gif" -o "$f.tmp" && if [ $(stat -c%s "$f.tmp") -lt $(stat -c%s "$f") ]; then mv "$f.tmp" "$f"; fi
+            rm -f "$f.ff.gif" "$f.tmp"
+          done
+          for f in $pngs; do
+            w=$(identify -format "%w" "$f")
+            cp "$f" "$f.src.png"
+            if [ "$w" -gt 1000 ]; then convert "$f" -resize 1000x "$f.src.png"; fi
+            pngquant --quality=60-85 --speed 1 --strip --force --output "$f.tmp" "$f.src.png" || cp "$f.src.png" "$f.tmp"
+            if [ $(stat -c%s "$f.tmp") -lt $(stat -c%s "$f") ]; then mv "$f.tmp" "$f"; fi
+            rm -f "$f.src.png" "$f.tmp"
+          done
+          echo "== After =="; ls -l $gifs $pngs
+          for f in $gifs $pngs; do identify -format "$f %wx%h frames=%n\n" "$f" | head -1; done
+      - name: Commit optimized images and remove one-off workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm -rf .github/workflows/optimize-images.yml .github/workflows/optimize_images.yml
+          git add -A docs/messenger.gif docs/spectrum_fagci.gif docs/spectrum.gif docs/pong_game.gif docs/rssi_sbar.png docs/rssi_printer.png docs/memory-map-original-fw.png docs/memory-map.png .github/workflows
+          git diff --cached --quiet && echo "No changes" || (git commit -m "Compress oversized images flagged by Ahrefs (8 URLs)" && git push)
