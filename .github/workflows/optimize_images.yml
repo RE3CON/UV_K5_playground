@@ -8,8 +8,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install tools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq gifsicle imagemagick
-      - name: Compress GIFs, keeping smallest candidate
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq gifsicle imagemagick ffmpeg
+      - name: Compress GIFs with ffmpeg and gifsicle
         shell: bash
         run: |
           set -u
@@ -17,24 +17,21 @@ jobs:
             echo "== $f before: $(stat -c%s "$f") bytes"
             identify -format "$f %wx%h frames=%n delay=%T\n" "$f" | head -1
             w=$(identify -format "%w" "$f[0]")
-            n=$(identify -format "%n" "$f" | head -1)
-            d=$(identify -format "%T" "$f[0]")
-            if [ -z "$d" ] || [ "$d" -lt 2 ]; then d=10; fi
-            half=()
-            for ((i=0;i<n;i+=2)); do half+=("#$i"); done
-            gifsicle -O3 --lossy=120 --colors 64 "$f" -o "$f.a" 2>/dev/null || true
-            gifsicle -O3 --lossy=100 --colors 64 --delay=$((d*2)) "$f" "${half[@]}" -o "$f.b" 2>/dev/null || true
-            gifsicle -O3 --lossy=100 --colors 64 --resize-width $((w*3/4)) --delay=$((d*2)) "$f" "${half[@]}" -o "$f.c" 2>/dev/null || true
-            gifsicle -O3 --lossy=150 --colors 32 --resize-width $((w*2/3)) --delay=$((d*2)) "$f" "${half[@]}" -o "$f.d" 2>/dev/null || true
-            ls -l "$f" "$f.a" "$f.b" "$f.c" "$f.d" 2>/dev/null || true
-            best="$f"; bestsize=$(stat -c%s "$f")
-            for cand in "$f.a" "$f.b" "$f.c" "$f.d"; do
-              if [ -f "$cand" ] && [ $(stat -c%s "$cand") -lt "$bestsize" ]; then best="$cand"; bestsize=$(stat -c%s "$cand"); fi
+            orig=$(stat -c%s "$f")
+            for spec in "a $((w*2/3)) 64" "b $((w/2)) 48"; do
+              set -- $spec; tag=$1; tw=$2; cols=$3
+              vf="fps=8,scale=$tw:-2:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=$cols:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3:diff_mode=rectangle"
+              ffmpeg -y -v error -i "$f" -vf "$vf" "$f.$tag.raw.gif" && gifsicle -O2 --colors $cols "$f.$tag.raw.gif" -o "$f.$tag" 2>/dev/null || cp "$f.$tag.raw.gif" "$f.$tag"
+              rm -f "$f.$tag.raw.gif"
             done
-            echo "best for $f: $best $bestsize bytes"
-            if [ "$best" != "$f" ]; then mv "$best" "$f"; fi
-            rm -f "$f.a" "$f.b" "$f.c" "$f.d"
+            ls -l "$f" "$f.a" "$f.b"
+            asize=$(stat -c%s "$f.a"); bsize=$(stat -c%s "$f.b")
+            if [ "$asize" -lt "$orig" ] && [ "$asize" -le 1000000 ]; then mv "$f.a" "$f"; echo "chose a $asize"
+            elif [ "$bsize" -lt "$orig" ]; then mv "$f.b" "$f"; echo "chose b $bsize"
+            elif [ "$asize" -lt "$orig" ]; then mv "$f.a" "$f"; echo "chose a $asize"; fi
+            rm -f "$f.a" "$f.b"
             identify -format "$f %wx%h frames=%n delay=%T\n" "$f" | head -1
+            echo "== $f after: $(stat -c%s "$f") bytes"
           done
           ls -l docs/*.gif docs/*.png
       - name: Commit and remove one-off workflow
